@@ -1,0 +1,222 @@
+{
+  "announcements": [
+    {
+      "id": "2026-12-nano-banana-3",
+      "date": "2026-12-09",
+      "version": "5.156.1",
+      "title": "Nano Banana 3 上线",
+      "summary": "Google 新一代图像模型：支持透明 PNG、8K、图层拆分与精确蒙版编辑。直连、兔子、EvoLink、OpenRouter 可用。",
+      "imageUrl": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/nano-banana__blog-header__light__16-9.width-1300.png",
+      "models": [
+        {
+          "name": "Nano Banana 3",
+          "ids": [
+            "gemini-nano-banana-3",
+            "google/gemini-nano-banana-3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-12-gemini-interactions",
+      "date": "2026-12-08",
+      "version": "5.155.0",
+      "title": "Gemini 官方图片与视频",
+      "summary": "Google Gemini 可生成 Nano Banana 图片和 Omni 视频，支持文字和参考图。",
+      "imageUrl": "https://ai.google.dev/static/site-assets/images/share-ais-513315318.png",
+      "models": [
+        {
+          "name": "Nano Banana",
+          "ids": [
+            "gemini-nano-banana-2.1",
+            "gemini-3.1-flash-image",
+            "gemini-3.1-flash-lite-image",
+            "gemini-3-pro-image",
+            "gemini-2.5-flash-image"
+          ]
+        },
+        {
+          "name": "Gemini Omni",
+          "ids": [
+            "gemini-omni-1.2-flash"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-11-vidu-q4-q3",
+      "date": "2026-11-30",
+      "version": "5.144.0",
+      "title": "Vidu Q4 / Q3 上线",
+      "summary": "生数新一代视频模型：Q4 Preview 最高 4K，最多 15 张图加 3 段音频参考；Q3 全系 7 款同步上线。兔子可用。",
+      "imageUrl": "https://image01.cf.vidu.studio/vidu/media-asset/2-caab577d.webp",
+      "models": [
+        {
+          "name": "Vidu Q4 Preview",
+          "ids": [
+            "viduq4-preview"
+          ]
+        },
+        {
+          "name": "Vidu Q3 Pro",
+          "ids": [
+            "viduq3-pro"
+          ]
+        },
+        {
+          "name": "Vidu Q3 Pro Fast",
+          "ids": [
+            "viduq3-pro-fast"
+          ]
+        },
+        {
+          "name": "Vidu Q3 Turbo",
+          "ids": [
+            "viduq3-turbo"
+          ]
+        },
+        {
+          "name": "Vidu Q3 Drama",
+          "ids": [
+            "viduq3-drama"
+          ]
+        },
+        {
+          "name": "Vidu Q3 Ad",
+          "ids": [
+            "viduq3-ad"
+          ]
+        },
+        {
+          "name": "Vidu Q3 Mix",
+          "ids": [
+            "viduq3-mix"
+          ]
+        },
+        {
+          "name": "Vidu Q3",
+          "ids": [
+            "viduq3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-11-niji-8",
+      "date": "2026-11-30",
+      "version": "5.144.0",
+      "title": "Midjourney Niji 8 上线",
+      "summary": "Niji 最新动漫模型，出图更快；可开 --style raw 原始风格。兔子可用。",
+      "imageUrl": "https://pbs.twimg.com/ext_tw_video_thumb/2125387735380725760/pu/img/OnpG5kJdP1Q1Juy-.jpg",
+      "models": [
+        {
+          "name": "Midjourney",
+          "ids": [
+            "mj_imagine",
+            "mj_fast_imagine"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-11-seedream-5-5",
+      "date": "2026-11-13",
+      "version": "5.136.0",
+      "title": "Seedream 5.5 上线",
+      "summary": "字节新一代图像模型：多轮修改不走样，可直出透明 PNG。火山方舟与 TokenDance 每张 0.13 元起。",
+      "imageUrl": "https://arkdocs.tos-cn-beijing.volces.com/images/image-generation/seedream-5-5-transparent-stickers-output-20261103.png",
+      "models": [
+        {
+          "name": "Seedream 5.5",
+          "ids": [
+            "doubao-seedream-5-5-261028",
+            "seedream-5.5",
+            "bytedance-seed/seedream-5-5",
+            "doubao-seedream-5.5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-11-kling-4-0",
+      "date": "2026-11-10",
+      "version": "5.135.0",
+      "title": "可灵 4.0 上线",
+      "summary": "单次最长 30 秒、音画同出，最多 10 张参考图；Flash 版更快更便宜。TokenDance、EvoLink 已上线。",
+      "imageUrl": "https://p1-kling.klingai.com/kcdn/cdn-kcdn112452/kling-homepage-aio/assets/images/hero-v4-ocean-pianist-BJN4qEvR.jpg",
+      "models": [
+        {
+          "name": "Kling 4.0",
+          "ids": [
+            "kling-4.0",
+            "kling-v4-text-to-video"
+          ]
+        },
+        {
+          "name": "Kling 4.0 Flash",
+          "ids": [
+            "kling-4.0-flash",
+            "kling-v4-flash-text-to-video"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-11-gpt-image-2-6",
+      "date": "2026-11-05",
+      "version": "5.134.0",
+      "title": "GPT Image 2.6 上线",
+      "summary": "OpenAI 新版：Flare 主打速度，Sunburst 主打细节；新增「规划」强度与 GIF 动图输出。",
+      "imageUrl": "https://images.ctfassets.net/kftzwdyauwt9/6EYvL2y5CLXFr8E1pqoVUK/064e0d73b10087e20967b69ef0a06678/images-2-6-social.png?w=1600&h=900&fit=fill",
+      "models": [
+        {
+          "name": "GPT Image 2.6 Sunburst",
+          "ids": [
+            "gpt-image-2.6-sunburst",
+            "openai/gpt-image-2.6-sunburst"
+          ]
+        },
+        {
+          "name": "GPT Image 2.6 Flare",
+          "ids": [
+            "gpt-image-2.6-flare",
+            "openai/gpt-image-2.6-flare"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-10-flux-3-image",
+      "date": "2026-10-12",
+      "version": "5.128.0",
+      "title": "FLUX 3 Image 上线",
+      "summary": "BFL 新一代模型：多轮编辑不改没提到的部分，最多 10 张参考图、原生 4K。兔子 0.15 元 / 次。",
+      "imageUrl": "https://cdn.sanity.io/images/2gpum2i6/production/486fe8dbe090c31226c868dac01a1f5d918eb756-1200x630.jpg",
+      "models": [
+        {
+          "name": "FLUX 3 Image",
+          "ids": [
+            "flux-3-image"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-10-nano-banana-2-1",
+      "date": "2026-10-08",
+      "version": "5.128.0",
+      "title": "Nano Banana 2.1 上线",
+      "summary": "Google Flash 档图像模型：画质、文字与多轮编辑一致性提升，最多 14 张参考图，价格约为上一代一半。",
+      "imageUrl": "https://lh3.googleusercontent.com/IQrKmeotvku7oU92ImkQ4h74TbS7A695HU4Zq633YsuNW0hvjZlndcmzyhh5-CqxFntzW6K9J1pgaTUayRTYgK93laVGdPBp2uDAdJASSm4CZprKE3Q=w1440-h810-n-nu",
+      "models": [
+        {
+          "name": "Nano Banana 2.1",
+          "ids": [
+            "gemini-nano-banana-2.1",
+            "nano-banana-2.1"
+          ]
+        }
+      ]
+    }
+  ]
+}

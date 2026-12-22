@@ -428,12 +428,12 @@ jobs:
         with:
           name: desktop-installer-${{ matrix.platform }}
           files: desktop-build/*.dmg desktop-build/*.dmg.sha256 desktop-build/*-setup.exe desktop-build/*-setup.exe.sha256
-  # 安装器失败不挡压缩包发布，但整个 run 会变红。
+  # 完整流程里安装器失败就整版不发：否则「最新版」没有安装包，首次安装的人无从下载（v5.158.1）。
   publish:
     if: >-
       always() && inputs.publish
       && needs.pytest.result == 'success' && needs.vitest.result == 'success' && needs.checks.result == 'success'
-      && ((needs.plan.outputs.mode == 'full' && needs.build.result == 'success')
+      && ((needs.plan.outputs.mode == 'full' && needs.build.result == 'success' && needs.desktop.result == 'success')
       || (needs.plan.outputs.mode == 'fast' && needs.fast-build.result == 'success'))
     needs: [plan, pytest, vitest, checks, build, fast-build, desktop]
     runs-on: ubuntu-latest

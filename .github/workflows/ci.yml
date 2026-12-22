@@ -21,10 +21,10 @@ run-name: CI ${{ inputs.ref }}${{ inputs.platforms && '（三平台）' || '' }}
 permissions:
   contents: read
 
-# 连续推送只保留最后一次。
+# 跑完当前这次再跑最新的，中间的跳过。一次约 12 分钟，若改成取消旧的，连续推送时会一直没有结果。
 concurrency:
   group: ci-${{ inputs.platforms }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   pytest:

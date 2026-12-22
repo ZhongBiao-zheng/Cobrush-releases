@@ -70,8 +70,9 @@ jobs:
               urllib.request.urlopen(urllib.request.Request(base, data=body, headers=headers), timeout=30).close()
           PY
       - name: Upload using CNB official attachments plugin
-        # 正常约 2 分钟；12-07 插件上传后挂住近 2 小时，占住 sync-cnb 并发组，后一版镜像排队时被取消。
-        timeout-minutes: 20
+        # 正常约 2 分钟，慢时 100 MB 要十几分钟（v5.158.2 逐个上传超时）；插件传完后也可能挂住不退出（12-07）。
+        # 所以每个文件单独传、并行、限时重试，已在 CNB 上且大小一致的跳过，重跑只补缺的。
+        timeout-minutes: 60
         env:
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
           PLUGIN_TAG: ${{ inputs.release_tag }}
@@ -79,8 +80,29 @@ jobs:
           CNB_WEB_ENDPOINT: https://cnb.cool
           CNB_REPO_SLUG: ZhongBiao-zheng/Cobrush-releases
           CNB_IS_TAG: 'true'
-          PLUGIN_ATTACHMENTS: './bundles/*'
+          IMAGE: cnbcool/attachments:v1.1.5@sha256:3112e2ee5c562dc508ed2d51706ecccb1770781a105c488cc7620b53d6bf5442
         run: |
           # 插件结尾按 CNB 流水线语法打印 ##[set-output …]，GitHub 会把它当成非法命令判失败；上传本身已完成。
           echo "::stop-commands::$(uuidgen)"
-          docker run --rm -e CNB_TOKEN -e CNB_API_ENDPOINT -e CNB_WEB_ENDPOINT -e CNB_REPO_SLUG -e CNB_IS_TAG -e PLUGIN_TAG -e PLUGIN_ATTACHMENTS -v "$PWD:$PWD" -w "$PWD" cnbcool/attachments:v1.1.5@sha256:3112e2ee5c562dc508ed2d51706ecccb1770781a105c488cc7620b53d6bf5442
+          docker pull --quiet "$IMAGE"
+          present() {
+            local size remote
+            size=$(wc -c < "$1" | tr -d ' ')
+            remote=$(curl -sL -m 60 -o /dev/null -r 0-0 -D - "$CNB_WEB_ENDPOINT/$CNB_REPO_SLUG/-/releases/download/$PLUGIN_TAG/${1##*/}" \
+              | tr -d '\r' | sed -n 's#^[Cc]ontent-[Rr]ange: .*/##p' | tail -1)
+            [ "$size" = "$remote" ]
+          }
+          upload() {
+            local name="upload-${1##*/}" try
+            for try in 1 2 3; do
+              if present "$1"; then echo "ok ${1##*/}"; return 0; fi
+              echo "upload #$try ${1##*/}"
+              PLUGIN_ATTACHMENTS="./$1" timeout -k 10 18m docker run --rm --name "$name" -e CNB_TOKEN -e CNB_API_ENDPOINT -e CNB_WEB_ENDPOINT \
+                -e CNB_REPO_SLUG -e CNB_IS_TAG -e PLUGIN_TAG -e PLUGIN_ATTACHMENTS -v "$PWD:$PWD" -w "$PWD" "$IMAGE" || true
+              docker rm -f "$name" >/dev/null 2>&1 || true
+            done
+            if present "$1"; then echo "ok ${1##*/}"; return 0; fi
+            echo "FAILED ${1##*/}"; return 1
+          }
+          export -f present upload
+          ls -Sr bundles/* | xargs -P 6 -I{} bash -c 'upload "$1"' _ {}

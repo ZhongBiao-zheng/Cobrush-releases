@@ -1,0 +1,189 @@
+name: CI
+
+# 日常检查：在公开仓库里测私有源码仓库的一个提交（公开仓库不计费）。平时由 ci-poll.yml 发现 main 有新提交后触发，只跑 Linux；
+# 要查 Windows / macOS 或其他分支时手动运行：gh workflow run ci.yml -R ZhongBiao-zheng/Cobrush-releases -f ref=main -f platforms=true
+# 发版时的三平台测试在 release.yml 里。日志公开，触发方式与密钥的约束同 release.yml；原稿在源码仓库，两边一起改。
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 源码仓库的提交或分支
+        type: string
+        default: main
+      platforms:
+        description: 同时跑 Windows 与 macOS
+        type: boolean
+        default: false
+
+# ci-poll.yml 靠标题里的提交号判断是否已经跑过，不要改掉。
+run-name: CI ${{ inputs.ref }}${{ inputs.platforms && '（三平台）' || '' }}
+
+permissions:
+  contents: read
+
+# 连续推送只保留最后一次。
+concurrency:
+  group: ci-${{ inputs.platforms }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.platforms && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    env:
+      # Windows 默认 stdio/文件编码非 UTF-8（cp1252/cp936），撞仓库里大量中文内容会
+      # UnicodeDecode/EncodeError。UTF-8 模式让 open()/read_text()/subprocess text 一律 UTF-8，
+      # 与 mac/Linux（默认即 UTF-8）对齐。产品源码已逐处显式 encoding="utf-8"，此处是测试环境归一。
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: ${{ inputs.ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python 3.11
+        run: uv python install 3.11
+
+      - name: Install Python deps
+        shell: bash
+        # 依赖源是清华镜像（pyproject.toml 的 tool.uv.index），GitHub 的机器连它偶发下载失败：
+        # 失败后等一会儿再装，最多 4 次；已下载的包留在 uv 缓存里，重试只补缺的。
+        run: |
+          for attempt in 1 2 3 4; do
+            uv sync && exit 0
+            echo "uv sync 第 ${attempt} 次失败，$((attempt * 15)) 秒后重试"
+            sleep $((attempt * 15))
+          done
+          exit 1
+
+      - name: Measure first and daily startup (informational)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:GAME_ATELIER_DATA_ROOT = Join-Path $env:RUNNER_TEMP "atelier-startup"
+          $env:GAME_ATELIER_NO_UPDATE_CHECK = "1"
+          $env:BROWSER = "true"
+          try {
+            foreach ($label in @("first", "daily")) {
+              $timer = [Diagnostics.Stopwatch]::StartNew()
+              uv run --no-project python scripts/bootstrap.py --launch
+              Write-Host "$label startup: $($timer.Elapsed.TotalSeconds.ToString('F1'))s (exit=$LASTEXITCODE)"
+            }
+          } finally {
+            uv run --no-project python scripts/bootstrap.py --run -m viewer_server.server stop
+          }
+
+      - name: Run pytest
+        run: uv run pytest -v -n auto
+  vitest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.platforms && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: ${{ inputs.ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.2
+
+      - name: Install web deps
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Run vitest
+        working-directory: web
+        run: pnpm test
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: ${{ inputs.ref }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python 3.11
+        run: uv python install 3.11
+
+      - name: Install Python deps
+        shell: bash
+        # 依赖源是清华镜像（pyproject.toml 的 tool.uv.index），GitHub 的机器连它偶发下载失败：
+        # 失败后等一会儿再装，最多 4 次；已下载的包留在 uv 缓存里，重试只补缺的。
+        run: |
+          for attempt in 1 2 3 4; do
+            uv sync && exit 0
+            echo "uv sync 第 ${attempt} 次失败，$((attempt * 15)) 秒后重试"
+            sleep $((attempt * 15))
+          done
+          exit 1
+
+      - name: Run ruff
+        run: uv run ruff check src scripts tests plugins
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.2
+
+      - name: Install web deps
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        working-directory: web
+        run: pnpm lint
+
+      - name: Build web and verify committed web/dist is current
+        run: |
+          # web/dist 随仓库分发（同事零 node 依赖即可起 viewer-server）。
+          # 这一步既做构建冒烟，又守住"committed dist == 当前源码构建产物"：
+          # 防止 dist 悄悄漏提交（→ 同事一键启动卡死 / plugin 装后 404）或过期。
+          # 必须先 rm 再 build：tailwind v4 vite 插件会把已存在的 dist/* 也扫进
+          # content 源，造成 over-existing 构建非幂等；clean build 才能稳定比对。
+          rm -rf web/dist
+          ( cd web && pnpm build )
+          # pnpm build 同时重建 plugins/*/package（官方插件的界面包），一并比对。
+          if [ -n "$(git status --porcelain -- web/dist plugins/*/package)" ]; then
+            echo "::error::web/dist 或 plugins/*/package 与当前源码构建产物不一致（缺失/过期/未提交）。请本地运行 'make build' 并提交后再推。"
+            git status --porcelain -- web/dist plugins/*/package
+            git --no-pager diff --stat -- web/dist plugins/*/package
+            exit 1
+          fi
+          echo "web/dist 与源码构建一致 OK"
+
+      - name: Plugin sanity check
+        run: uv run python scripts/check_plugin.py
+
+      - name: Product plugin check
+        run: uv run python scripts/check_product_plugins.py
+
+      - name: No PROJECT_ROOT regression
+        run: bash scripts/check_no_project_root.sh

@@ -1,0 +1,58 @@
+name: Sync public files
+
+# 把源码仓库 main 上的公告、README、LICENSE 同步到本仓库根目录，再把 main 镜像到 CNB 的同名仓库（ADR-0053）。
+# ci-poll.yml 发现 main 有新提交时触发；急用时手动运行。源码仓库只稀疏检出这几个文件，推送前由
+# check_public_tree.py 核对根目录白名单。工作流文件不在这里同步（GITHUB_TOKEN 无权改），原稿改动后手动推。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-public-repo
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: main
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+          path: source
+          sparse-checkout: |
+            /LICENSE
+            /.github/public-repo/README.md
+            /src/character_workflow/data/announcements.json
+            /scripts/check_public_tree.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: public
+          fetch-depth: 0
+      - name: Commit allowed files
+        working-directory: public
+        run: |
+          cp ../source/.github/public-repo/README.md README.md
+          cp ../source/LICENSE LICENSE
+          cp ../source/src/character_workflow/data/announcements.json announcements.json
+          git add README.md LICENSE announcements.json
+          if git diff --cached --quiet; then
+            echo "公开仓库无变化"
+          else
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "同步公告与说明"
+          fi
+          python3 ../source/scripts/check_public_tree.py --repo . --ref HEAD
+          git push origin HEAD:refs/heads/main
+      - name: Mirror main to CNB
+        working-directory: public
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+        run: git push --force "https://cnb:${CNB_TOKEN}@cnb.cool/ZhongBiao-zheng/Cobrush-releases.git" HEAD:refs/heads/main

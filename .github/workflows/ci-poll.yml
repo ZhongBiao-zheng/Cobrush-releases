@@ -1,7 +1,7 @@
 name: CI poll
 
-# 私有源码仓库的额度用完时起不了任何 job，没法主动通知这里，所以由这里定时看 main 有没有新提交，有就触发 ci.yml。
-# GitHub 的定时任务常会晚几分钟到几十分钟；急用时手动运行 ci.yml。公开仓库 60 天没有活动时 GitHub 会停掉定时任务，要到 Actions 页重新启用。
+# 私有源码仓库的额度用完时起不了任何 job，没法主动通知这里，所以由这里定时看 main 有没有新提交，有就触发 ci.yml 和 sync-public-repo.yml。
+# GitHub 的定时任务常会晚几分钟到几十分钟；急用时手动运行那两个工作流。公开仓库 60 天没有活动时 GitHub 会停掉定时任务，要到 Actions 页重新启用。
 on:
   schedule:
     - cron: '7,22,37,52 * * * *'
@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: LICENSE
           sparse-checkout-cone-mode: false
-      - name: Start CI for a new commit
+      - name: Start CI and sync for a new commit
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -37,5 +37,8 @@ jobs:
           titles=$(gh run list --workflow ci.yml --limit 100 --json displayTitle --jq '.[].displayTitle')
           case "$titles" in
             *"$sha"*) echo "$sha 已经跑过" ;;
-            *) gh workflow run ci.yml -f ref="$sha"; echo "已触发 $sha" ;;
+            *)
+              gh workflow run sync-public-repo.yml
+              gh workflow run ci.yml -f ref="$sha"
+              echo "已触发 $sha" ;;
           esac

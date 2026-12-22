@@ -1,0 +1,86 @@
+name: Sync CNB releases
+
+# 把本仓库的 main、tag 与 Release 附件镜像到 CNB 的同名仓库，供国内下载与更新。镜像只跟随 GitHub，不在 CNB 上直接提交，所以强推覆盖。
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 要补同步的已发布 tag（例如 v5.156.3）
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      release_tag:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-cnb
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CNB_REPO: Cobrush-releases
+    steps:
+      - name: Mirror this repo from GitHub
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [ -z "$CNB_TOKEN" ]; then echo "::error::本仓库还没有设置 CNB_TOKEN"; exit 1; fi
+          git clone --quiet --bare "https://github.com/$GITHUB_REPOSITORY.git" public.git
+          git -C public.git push --force "https://cnb:${CNB_TOKEN}@cnb.cool/ZhongBiao-zheng/Cobrush-releases.git" \
+            refs/heads/main:refs/heads/main "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+      - name: Download published assets and create the CNB release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release download "$RELEASE_TAG" --dir bundles
+          # 说明与 GitHub Release 一致（走快速通道时在最前面指向带安装包的版本，ADR-0047）。
+          gh release view "$RELEASE_TAG" --json body --jq .body > release-notes.md
+          python - <<'PY'
+          import json, os, urllib.request, urllib.error
+          from urllib.parse import quote
+          from pathlib import Path
+          repo = os.environ['CNB_REPO']
+          base = f'https://api.cnb.cool/ZhongBiao-zheng/{repo}/-/releases'
+          # CNB OpenAPI 要求该 Accept，缺了返回 406。
+          headers = {'Authorization': 'Bearer ' + os.environ['CNB_TOKEN'], 'Content-Type': 'application/json',
+                     'Accept': 'application/vnd.cnb.api+json'}
+          tag = os.environ['RELEASE_TAG']
+          try:
+              urllib.request.urlopen(urllib.request.Request(base + '/tags/' + quote(tag, safe=''), headers=headers), timeout=30).close()
+          except urllib.error.HTTPError as error:
+              if error.code != 404:
+                  raise RuntimeError(f'CNB release lookup failed: HTTP {error.code}') from None
+              # 说明里指向 GitHub Release 页的链接换成本仓库在 CNB 上的同一页，国内用户不用跳 GitHub。
+              notes = Path('release-notes.md').read_text().replace(
+                  f'https://github.com/ZhongBiao-zheng/{repo}/releases/tag/',
+                  f'https://cnb.cool/ZhongBiao-zheng/{repo}/-/releases/tag/')
+              body = json.dumps({'tag_name': tag, 'name': 'Cobrush ' + tag,
+                                 'body': notes, 'make_latest': 'true'}).encode()
+              urllib.request.urlopen(urllib.request.Request(base, data=body, headers=headers), timeout=30).close()
+          PY
+      - name: Upload using CNB official attachments plugin
+        # 正常约 2 分钟；12-07 插件上传后挂住近 2 小时，占住 sync-cnb 并发组，后一版镜像排队时被取消。
+        timeout-minutes: 20
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          PLUGIN_TAG: ${{ inputs.release_tag }}
+          CNB_API_ENDPOINT: https://api.cnb.cool
+          CNB_WEB_ENDPOINT: https://cnb.cool
+          CNB_REPO_SLUG: ZhongBiao-zheng/Cobrush-releases
+          CNB_IS_TAG: 'true'
+          PLUGIN_ATTACHMENTS: './bundles/*'
+        run: |
+          # 插件结尾按 CNB 流水线语法打印 ##[set-output …]，GitHub 会把它当成非法命令判失败；上传本身已完成。
+          echo "::stop-commands::$(uuidgen)"
+          docker run --rm -e CNB_TOKEN -e CNB_API_ENDPOINT -e CNB_WEB_ENDPOINT -e CNB_REPO_SLUG -e CNB_IS_TAG -e PLUGIN_TAG -e PLUGIN_ATTACHMENTS -v "$PWD:$PWD" -w "$PWD" cnbcool/attachments:v1.1.5@sha256:3112e2ee5c562dc508ed2d51706ecccb1770781a105c488cc7620b53d6bf5442

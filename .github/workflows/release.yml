@@ -1,0 +1,404 @@
+name: Release
+
+# 在公开仓库里构建、测试并发布 Cobrush：GitHub 对公开仓库的标准运行环境不计费，私有源码仓库的免费额度不够用。
+# 源码用只读部署密钥 SOURCE_DEPLOY_KEY 从私有仓库按 tag 取，检出后不保留凭证。运行日志是公开的，不要在步骤里打印凭证或内部数据。
+# 只接受手动触发：不要加 pull_request_target 等会让外部改动接触密钥的触发方式。
+# 本文件的原稿在源码仓库 .github/public-repo/workflows/，两边一起改。
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 源码仓库里已推送的版本 tag（例如 v5.158.1）
+        type: string
+        required: true
+      mode:
+        description: auto 按改动范围判定，full 三平台完整构建，fast 快速通道（ADR-0047）
+        type: choice
+        options: [auto, full, fast]
+        default: auto
+      publish:
+        description: 关闭后只构建和测试，不发布
+        type: boolean
+        default: true
+
+run-name: ${{ inputs.tag }}${{ !inputs.publish && '（演练）' || '' }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      previous: ${{ steps.plan.outputs.previous }}
+      installer_tag: ${{ steps.plan.outputs.installer_tag }}
+      installer_assets: ${{ steps.plan.outputs.installer_assets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: refs/tags/${{ inputs.tag }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+          fetch-depth: 0
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MODE: ${{ inputs.mode }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          python3 scripts/release_plan.py --sha "$(git rev-parse HEAD)" --event push \
+            --ref-name "$TAG" --mode "$MODE" --repo "$GITHUB_REPOSITORY"
+  pytest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      # Windows 默认 stdio/文件编码非 UTF-8（cp1252/cp936），撞仓库里大量中文内容会
+      # UnicodeDecode/EncodeError。UTF-8 模式让 open()/read_text()/subprocess text 一律 UTF-8，
+      # 与 mac/Linux（默认即 UTF-8）对齐。产品源码已逐处显式 encoding="utf-8"，此处是测试环境归一。
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: refs/tags/${{ inputs.tag }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+  vitest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: refs/tags/${{ inputs.tag }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: refs/tags/${{ inputs.tag }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+  build:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            platform: windows-x64
+          - runner: macos-15
+            platform: macos-arm64
+          - runner: ubuntu-22.04
+            platform: linux-x64
+    runs-on: ${{ matrix.runner }}
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: refs/tags/${{ inputs.tag }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+          # 比对 python 层要读上一版 tag 的文件；检出后没有凭证，不能再从私有仓库拉。
+          fetch-depth: 0
+      # uv 版本决定解释器的具体构建（scripts/build_release.py 的 PYTHON_VERSION 同时写死补丁版本）。
+      # 换 uv 版本可能让 python 层变化，用户下一次更新就要重新下载整包，升级时有意为之。
+      # uv 缓存里有现场编译出的 wheel（如 Windows 上的 crcmod）。缓存只跟 uv.lock 变：依赖不变就复用同一份，
+      # 不因无关文件换缓存键而换一份编译产物（ADR-0046）。
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.12"
+          cache-dependency-glob: uv.lock
+      - name: Cache built-in tools downloads
+        uses: actions/cache@v4
+        with:
+          path: .cache/builtin-tools-downloads
+          key: builtin-tools-${{ hashFiles('tools/manifest.lock.json') }}
+      - name: Build from locked dependencies and committed UI
+        env:
+          COBRUSH_LOGIN_ORIGIN: ${{ vars.COBRUSH_LOGIN_ORIGIN }}
+        run: uv run --no-project python scripts/build_release.py --output release-build --platform ${{ matrix.platform }} --tools-cache .cache/builtin-tools-downloads
+      # 依赖没变而 python 层变了，用户这次更新会退回下载整包：报 warning 并写进 run 摘要，不挡发布。
+      - name: Compare python layer with previous release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: uv run --no-project python scripts/check_python_layer.py --output release-build --platform ${{ matrix.platform }}
+      - name: Smoke relocated archive without system tools
+        shell: bash
+        run: |
+          export ATELIER_BUNDLE_ARCHIVE="$(find release-build -maxdepth 1 -type f \( -name '*.zip' -o -name '*.tar.gz' \) ! -name '*-app.*' | head -1)"
+          uv run pytest -v -s tests/test_release_bundle.py
+      - uses: ./.github/actions/handoff-save
+        with:
+          name: GameAtelier-${{ matrix.platform }}
+          files: release-build/*.zip release-build/*.tar.gz release-build/*.sha256
+  fast-build:
+    needs: plan
+    if: needs.plan.outputs.mode == 'fast'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x64
+            ext: .zip
+          - platform: macos-arm64
+            ext: .tar.gz
+          - platform: linux-x64
+            ext: .tar.gz
+    runs-on: ubuntu-22.04
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: refs/tags/${{ inputs.tag }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.12"
+      - name: Download the previous release's full archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
+        run: |
+          asset="GameAtelier-${PREVIOUS#v}-${{ matrix.platform }}${{ matrix.ext }}"
+          gh release download "$PREVIOUS" --dir previous -p "$asset" -p "$asset.sha256"
+          # Windows 上构建的 .sha256 是 CRLF，Ubuntu 22.04 的 sha256sum（coreutils 8.32）会把 \r 当成文件名。
+          (cd previous && tr -d '\r' < "$asset.sha256" | sha256sum -c -)
+          echo "PREVIOUS_ARCHIVE=previous/$asset" >> "$GITHUB_ENV"
+      - name: Repack with this commit's code
+        env:
+          COBRUSH_LOGIN_ORIGIN: ${{ vars.COBRUSH_LOGIN_ORIGIN }}
+        run: uv run --no-project python scripts/repack_release.py --previous "$PREVIOUS_ARCHIVE" --output release-build --platform ${{ matrix.platform }}
+      - name: Smoke relocated archive without system tools
+        if: matrix.platform == 'linux-x64'
+        shell: bash
+        run: |
+          export ATELIER_BUNDLE_ARCHIVE="$(find release-build -maxdepth 1 -type f -name '*.tar.gz' ! -name '*-app.*' | head -1)"
+          uv run pytest -v -s tests/test_release_bundle.py
+      - uses: ./.github/actions/handoff-save
+        with:
+          name: GameAtelier-${{ matrix.platform }}
+          files: release-build/*.zip release-build/*.tar.gz release-build/*.sha256
+  post-smoke:
+    needs: [plan, fast-build]
+    if: needs.plan.outputs.mode == 'fast'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            platform: windows-x64
+          - runner: macos-15
+            platform: macos-arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: refs/tags/${{ inputs.tag }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.12"
+      - uses: ./.github/actions/handoff-load
+        with:
+          name: GameAtelier-${{ matrix.platform }}
+          into: release-build
+      - name: Smoke relocated archive without system tools
+        shell: bash
+        run: |
+          export ATELIER_BUNDLE_ARCHIVE="$(find release-build -maxdepth 1 -type f \( -name '*.zip' -o -name '*.tar.gz' \) ! -name '*-app.*' | head -1)"
+          uv run pytest -v -s tests/test_release_bundle.py
+  desktop:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            platform: macos-arm64
+          - runner: windows-latest
+            platform: windows-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: refs/tags/${{ inputs.tag }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: ./.github/actions/handoff-load
+        with:
+          name: GameAtelier-${{ matrix.platform }}
+          into: runtime
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.2
+      - name: Install the shell's dependencies
+        working-directory: desktop
+        run: pnpm install --frozen-lockfile
+      - name: Unit-test the shell
+        working-directory: desktop
+        run: pnpm test
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.platform == 'windows-x64'
+      - uses: Swatinem/rust-cache@v2
+        if: matrix.platform == 'windows-x64'
+        with:
+          workspaces: desktop/setup
+      - name: Unit-test the Windows installer
+        if: matrix.platform == 'windows-x64'
+        working-directory: desktop/setup
+        run: cargo test --release
+      - name: Build installer for the runtime bundle
+        shell: bash
+        run: |
+          echo "RUNTIME=$(find runtime -maxdepth 1 -type f \( -name '*.zip' -o -name '*.tar.gz' \) ! -name '*-app.*' | head -1)" >> "$GITHUB_ENV"
+          runtime="$(find runtime -maxdepth 1 -type f \( -name '*.zip' -o -name '*.tar.gz' \) ! -name '*-app.*' | head -1)"
+          uv run --no-project python scripts/build_desktop.py --runtime "$runtime" --output desktop-build --platform ${{ matrix.platform }}
+      # Before the release exists the app downloads from the smoke's local feed (same bytes).
+      - name: Install, open, quit and uninstall the installed app
+        shell: bash
+        run: |
+          installer="$(find desktop-build -maxdepth 1 -type f \( -name '*.dmg' -o -name '*-windows-x64.zip' \) | head -1)"
+          uv run --no-project python scripts/smoke_desktop.py --installer "$installer" --runtime "$RUNTIME"
+      - name: Fresh install, first start, install over the running app, uninstall
+        if: matrix.platform == 'windows-x64'
+        shell: bash
+        run: |
+          setup="$(find desktop-build -maxdepth 1 -type f -name '*-setup.exe' | head -1)"
+          uv run --no-project python scripts/smoke_desktop.py --setup "$setup" --runtime "$RUNTIME"
+      # Users get the dmg and the setup.exe; the zipped Windows app folder only feeds the smoke test.
+      - uses: ./.github/actions/handoff-save
+        with:
+          name: desktop-installer-${{ matrix.platform }}
+          files: desktop-build/*.dmg desktop-build/*.dmg.sha256 desktop-build/*-setup.exe desktop-build/*-setup.exe.sha256
+  # 安装器失败不挡压缩包发布，但整个 run 会变红。
+  publish:
+    if: >-
+      always() && inputs.publish
+      && needs.pytest.result == 'success' && needs.vitest.result == 'success' && needs.checks.result == 'success'
+      && ((needs.plan.outputs.mode == 'full' && needs.build.result == 'success')
+      || (needs.plan.outputs.mode == 'fast' && needs.fast-build.result == 'success'))
+    needs: [plan, pytest, vitest, checks, build, fast-build, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ZhongBiao-zheng/Cobrush
+          ref: refs/tags/${{ inputs.tag }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: ./.github/actions/handoff-load
+        with:
+          name: GameAtelier-windows-x64
+          into: bundles
+      - uses: ./.github/actions/handoff-load
+        with:
+          name: GameAtelier-macos-arm64
+          into: bundles
+      - uses: ./.github/actions/handoff-load
+        with:
+          name: GameAtelier-linux-x64
+          into: bundles
+      - uses: ./.github/actions/handoff-load
+        if: needs.desktop.result == 'success'
+        with:
+          name: desktop-installer-macos-arm64
+          into: bundles
+      - uses: ./.github/actions/handoff-load
+        if: needs.desktop.result == 'success'
+        with:
+          name: desktop-installer-windows-x64
+          into: bundles
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          INSTALLER_TAG: ${{ needs.plan.outputs.installer_tag }}
+        run: |
+          # 快速通道不出安装包：说明最前面指向最近一个带安装包的版本。CNB 镜像的说明取自这里。
+          if [ "$MODE" = fast ]; then
+            printf '> 本版未附桌面安装器。首次安装请从 [Cobrush %s](%s/%s/releases/tag/%s) 下载，打开后应用内更新会升到本版。\n\n' \
+              "$INSTALLER_TAG" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$INSTALLER_TAG" > notes.md
+          fi
+          cat docs/release-notes.md >> notes.md
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" bundles/* --clobber
+          else
+            gh release create "$RELEASE_TAG" bundles/* --target "$GITHUB_SHA" --title "Cobrush $RELEASE_TAG" --notes-file notes.md
+          fi
+  mirror:
+    if: always() && needs.publish.result == 'success'
+    needs: publish
+    uses: ./.github/workflows/sync-cnb.yml
+    with:
+      release_tag: ${{ inputs.tag }}
+    secrets: inherit
+  release-assets:
+    if: always() && needs.publish.result == 'success'
+    needs: [plan, publish, mirror]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every source serves every runtime archive and its checksum
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          INSTALLER_TAG: ${{ needs.plan.outputs.installer_tag }}
+          INSTALLER_ASSETS: ${{ needs.plan.outputs.mode == 'fast' && needs.plan.outputs.installer_assets || '' }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          missing=0
+          for base in https://cnb.cool/ZhongBiao-zheng/Cobrush-releases/-/releases https://github.com/ZhongBiao-zheng/Cobrush-releases/releases; do
+            for asset in "GameAtelier-$version-windows-x64.zip" "GameAtelier-$version-macos-arm64.tar.gz" "GameAtelier-$version-linux-x64.tar.gz" \
+                "GameAtelier-$version-windows-x64-app.zip" "GameAtelier-$version-macos-arm64-app.tar.gz" "GameAtelier-$version-linux-x64-app.tar.gz"; do
+              for file in "$asset" "$asset.sha256"; do
+                url="$base/download/$RELEASE_TAG/$file"
+                if curl -fsSL --retry 3 -r 0-0 -o /dev/null "$url"; then echo "ok      $url"; else echo "MISSING $url"; missing=1; fi
+              done
+            done
+            # 快速通道的 Release 说明把首次安装指向这一版的安装包。
+            for file in $INSTALLER_ASSETS; do
+              url="$base/download/$INSTALLER_TAG/$file"
+              if curl -fsSL --retry 3 -r 0-0 -o /dev/null "$url"; then echo "ok      $url"; else echo "MISSING $url"; missing=1; fi
+            done
+          done
+          exit $missing

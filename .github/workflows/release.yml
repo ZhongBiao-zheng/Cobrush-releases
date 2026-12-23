@@ -408,8 +408,9 @@ jobs:
       - name: Build installer for the runtime bundle
         shell: bash
         run: |
-          echo "RUNTIME=$(find runtime -maxdepth 1 -type f \( -name '*.zip' -o -name '*.tar.gz' \) ! -name '*-app.*' | head -1)" >> "$GITHUB_ENV"
+          # 整包、代码层和 Windows 三个组件同目录传递，供安装器记录摘要。--runtime 只指向整包。
           runtime="$(find runtime -maxdepth 1 -type f \( -name '*.zip' -o -name '*.tar.gz' \) ! -name '*-app.*' | head -1)"
+          echo "RUNTIME=$runtime" >> "$GITHUB_ENV"
           uv run --no-project python scripts/build_desktop.py --runtime "$runtime" --output desktop-build --platform ${{ matrix.platform }}
       # Before the release exists the app downloads from the smoke's local feed (same bytes).
       - name: Install, open, quit and uninstall the installed app
@@ -476,6 +477,13 @@ jobs:
           MODE: ${{ needs.plan.outputs.mode }}
           INSTALLER_TAG: ${{ needs.plan.outputs.installer_tag }}
         run: |
+          # 快速通道不构建安装器，也要确保 Windows 各包及校验文件齐全、内容一致。
+          (
+            cd bundles
+            for suffix in '' -app -app.python -app.packages -app.tools; do
+              sha256sum -c "GameAtelier-${RELEASE_TAG#v}-windows-x64$suffix.zip.sha256"
+            done
+          )
           # 快速通道不出安装包：说明最前面指向最近一个带安装包的版本。CNB 镜像的说明取自这里。
           if [ "$MODE" = fast ]; then
             printf '> 本版未附桌面安装器。首次安装请从 [Cobrush %s](%s/%s/releases/tag/%s) 下载，打开后应用内更新会升到本版。\n\n' \
@@ -509,7 +517,8 @@ jobs:
           missing=0
           for base in https://cnb.cool/ZhongBiao-zheng/Cobrush-releases/-/releases https://github.com/ZhongBiao-zheng/Cobrush-releases/releases; do
             for asset in "GameAtelier-$version-windows-x64.zip" "GameAtelier-$version-macos-arm64.tar.gz" "GameAtelier-$version-linux-x64.tar.gz" \
-                "GameAtelier-$version-windows-x64-app.zip" "GameAtelier-$version-macos-arm64-app.tar.gz" "GameAtelier-$version-linux-x64-app.tar.gz"; do
+                "GameAtelier-$version-windows-x64-app.zip" "GameAtelier-$version-macos-arm64-app.tar.gz" "GameAtelier-$version-linux-x64-app.tar.gz" \
+                "GameAtelier-$version-windows-x64-app.python.zip" "GameAtelier-$version-windows-x64-app.packages.zip" "GameAtelier-$version-windows-x64-app.tools.zip"; do
               for file in "$asset" "$asset.sha256"; do
                 url="$base/download/$RELEASE_TAG/$file"
                 if curl -fsSL --retry 3 -r 0-0 -o /dev/null "$url"; then echo "ok      $url"; else echo "MISSING $url"; missing=1; fi

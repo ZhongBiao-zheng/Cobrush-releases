@@ -272,7 +272,7 @@ jobs:
       - uses: ./.github/actions/handoff-save
         with:
           name: GameAtelier-${{ matrix.platform }}
-          files: release-build/*.zip release-build/*.tar.gz release-build/*.sha256
+          files: release-build/*.zip release-build/*.tar.gz release-build/*.sha256 release-build/*-plan.json
   fast-build:
     needs: plan
     if: needs.plan.outputs.mode == 'fast'
@@ -323,7 +323,7 @@ jobs:
       - uses: ./.github/actions/handoff-save
         with:
           name: GameAtelier-${{ matrix.platform }}
-          files: release-build/*.zip release-build/*.tar.gz release-build/*.sha256
+          files: release-build/*.zip release-build/*.tar.gz release-build/*.sha256 release-build/*-plan.json
   post-smoke:
     needs: [plan, fast-build]
     if: needs.plan.outputs.mode == 'fast'
@@ -523,6 +523,10 @@ jobs:
                 url="$base/download/$RELEASE_TAG/$file"
                 if curl -fsSL --retry 3 -r 0-0 -o /dev/null "$url"; then echo "ok      $url"; else echo "MISSING $url"; missing=1; fi
               done
+            done
+            for platform in windows-x64 macos-arm64 linux-x64; do
+              url="$base/download/$RELEASE_TAG/GameAtelier-$version-$platform-plan.json"
+              if curl -fsSL --retry 3 -o /dev/null "$url"; then echo "ok      $url"; else echo "MISSING $url"; missing=1; fi
             done
             # 快速通道的 Release 说明把首次安装指向这一版的安装包。
             for file in $INSTALLER_ASSETS; do

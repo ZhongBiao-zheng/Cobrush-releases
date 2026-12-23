@@ -1,6 +1,228 @@
 {
   "announcements": [
     {
+      "id": "2026-12-muse-2",
+      "date": "2026-12-23",
+      "version": "5.159.1",
+      "title": "Meta Muse 2 上线",
+      "summary": "Meta 图像与视频新模型：10 图参考出图，4–30 秒 720p 原声视频与续接。兔子、EvoLink、贞贞可用。",
+      "imageUrl": "https://research.meta.ai/articles/introducing-muse-image-and-video-2/showcase/gallery-09-longji-terraces-v1.jpg",
+      "models": [
+        {
+          "name": "Meta Muse Image 2",
+          "ids": [
+            "muse-image-2.0",
+            "zhenzhen-image-muse2"
+          ]
+        },
+        {
+          "name": "Meta Muse Video 2",
+          "ids": [
+            "muse-video-2.0",
+            "muse-video-2-text-to-video",
+            "zhenzhen-video-muse2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-12-midjourney-v9",
+      "date": "2026-12-23",
+      "version": "5.159.1",
+      "title": "Midjourney V9 与原生续作上线",
+      "summary": "默认 --v 9，新增高清、深度思考与变体/扩图/2× 放大续作，画布与创作台同步。兔子、EvoLink 可用。",
+      "imageUrl": "https://pbs.twimg.com/ext_tw_video_thumb/2125387735380725760/pu/img/OnpG5kJdP1Q1Juy-.jpg",
+      "models": [
+        {
+          "name": "Midjourney",
+          "ids": [
+            "mj_imagine",
+            "mj_fast_imagine",
+            "mj-v8.2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-12-seedance-2-6",
+      "date": "2026-12-23",
+      "version": "5.159.1",
+      "title": "Seedance 2.6 / 2.5 Flash 上线",
+      "summary": "最高 4K、4–30 秒多镜头原声视频，支持参考与编辑延长；Flash 更轻快。方舟、词元、EvoLink、贞贞可用。",
+      "imageUrl": "https://asset.ark-doc-resources.cn/images/video-generation/i2v-foxrgirl.png",
+      "models": [
+        {
+          "name": "Seedance 2.6",
+          "ids": [
+            "doubao-seedance-2-6-261215",
+            "seedance-2.6",
+            "seedance-2.6-text-to-video",
+            "seedance-2.6-standard-t2v",
+            "seedance-2.6-standard-i2v",
+            "seedance-2.6-standard-multi"
+          ]
+        },
+        {
+          "name": "Seedance 2.6 Flash",
+          "ids": [
+            "doubao-seedance-2-6-flash-261215",
+            "seedance-2.6-flash",
+            "seedance-2.6-flash-text-to-video",
+            "seedance-2.6-flash-t2v",
+            "seedance-2.6-flash-i2v",
+            "seedance-2.6-flash-multi"
+          ]
+        },
+        {
+          "name": "Seedance 2.5 Flash",
+          "ids": [
+            "doubao-seedance-2-5-flash-261115",
+            "seedance-2.5-flash",
+            "bytedance/seedance-2.5-flash",
+            "seedance-2.5-flash-text-to-video",
+            "seedance-2.5-flash-t2v",
+            "seedance-2.5-flash-i2v",
+            "seedance-2.5-flash-multi"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-12-kling-4-5-and-4-0-image",
+      "date": "2026-12-23",
+      "version": "5.159.1",
+      "title": "可灵 4.5 与可灵 4.0 出图上线",
+      "summary": "4.5 最长 45 秒 1080p 原声视频；4.0 出图最高 8K 与电商长图。词元、兔子、EvoLink、贞贞可用。",
+      "imageUrl": "https://s16-kling.kling.ai/kimg/EMXN1y8qcwoGdXBsb2FkEg55bGFiLXN0dW50LXNncBpZc3BlY2lhbC1lZmZlY3Qvb3V0cHV0L2Q2NTBmMzRkLTU0NTktNGM1Yy1hYjRmLTRiZTYwZGI2M2E2NS80NTM3NTU2NDk3MzUzMzg5MjY5L291dHB1dC5qcGc:2560x1441.origin?x-kcdn-pid=112372",
+      "models": [
+        {
+          "name": "Kling 4.5 Preview",
+          "ids": [
+            "kling-4.5-preview",
+            "kling-v4.5-preview-text-to-video",
+            "kling-v4.5-preview-t2v",
+            "kling-v4.5-preview-i2v"
+          ]
+        },
+        {
+          "name": "Kling Image 4.0",
+          "ids": [
+            "kling-image-4.0",
+            "kling-v4-image"
+          ]
+        },
+        {
+          "name": "Kling 4.0 Long Image",
+          "ids": [
+            "kling-image-4.0-long-image",
+            "kling-v4-long-image"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-12-wan-3-0",
+      "date": "2026-12-23",
+      "version": "5.159.1",
+      "title": "万相 Wan 3.0 / Prime 上线",
+      "summary": "阿里万相 3.0：2–30 秒原声视频，支持首尾帧与多模态参考。百炼、词元、兔子、OpenRouter 等可用。",
+      "imageUrl": "https://img.alicdn.com/imgextra/i1/O1CN01WlNesT1EWvfm8mzKw_!!6000000000360-2-tps-600-315.png",
+      "models": [
+        {
+          "name": "Wan 3.0",
+          "ids": [
+            "wan3.0-video",
+            "wan-3.0",
+            "alibaba/wan-3.0",
+            "wan3.0-text-to-video",
+            "wan-3.0-t2v",
+            "wan-3.0-i2v",
+            "wan-3.0-r2v"
+          ]
+        },
+        {
+          "name": "Wan 3.0 Prime",
+          "ids": [
+            "wan3.0-video-prime",
+            "wan-3.0-prime",
+            "alibaba/wan-3.0-prime",
+            "wan3.0-prime-text-to-video",
+            "wan-3.0-prime-t2v",
+            "wan-3.0-prime-i2v",
+            "wan-3.0-prime-r2v"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-12-flux-3-1-and-pixverse-v7",
+      "date": "2026-12-23",
+      "version": "5.159.1",
+      "title": "FLUX 3.1 与 PixVerse V7 上线",
+      "summary": "FLUX 3.1 图/视频最高 4K；PixVerse V7 最长 60 秒、30 图参考。兔子、贞贞、EvoLink、OpenRouter 可用。",
+      "imageUrl": "https://cdn.sanity.io/images/2gpum2i6/production/b8a70870eacfbf7dd3c89794440631ff0f215697-1522x1014.png",
+      "models": [
+        {
+          "name": "FLUX 3.1 Image",
+          "ids": [
+            "flux-3.1-image",
+            "black-forest-labs/flux-3-1-image"
+          ]
+        },
+        {
+          "name": "FLUX 3.1 Video",
+          "ids": [
+            "flux-3.1-video",
+            "black-forest-labs/flux-3-1-video"
+          ]
+        },
+        {
+          "name": "PixVerse V7",
+          "ids": [
+            "pixverse-v7",
+            "pixverse-v7-text-to-video"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-12-lyria-4-and-image-models",
+      "date": "2026-12-23",
+      "version": "5.159.1",
+      "title": "Lyria 4 音乐与多款新图像模型",
+      "summary": "Google Lyria 4 音乐生成，同步接入 Ideogram 4.6、MAI 2.7、Recraft V2。Gemini、OpenRouter、贞贞可用。",
+      "imageUrl": "https://lh3.googleusercontent.com/fzKg0MJMkfrxWC8xEttJXbLTegMfz4LwWqeTk8q72teWMcO5h5utoy4wJ4Qum7QT0cOJRcK2_KtmgCvgNQu3DmbEJpfgzcnW2AZBOXtmpKC42rwqwQ=w1440-rw-lo",
+      "models": [
+        {
+          "name": "Lyria 4",
+          "ids": [
+            "lyria-4",
+            "google/lyria-4"
+          ]
+        },
+        {
+          "name": "Ideogram 4.6",
+          "ids": [
+            "ideogram-v4.6",
+            "ideogram-v4.6-edit"
+          ]
+        },
+        {
+          "name": "MAI Image 2.7",
+          "ids": [
+            "mai-image-2-7",
+            "mai-image-2-7-flash"
+          ]
+        },
+        {
+          "name": "Recraft V2",
+          "ids": [
+            "recraft-v2"
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-happywan",
       "date": "2026-12-11",
       "version": "5.157.0",

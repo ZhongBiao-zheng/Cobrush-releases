@@ -111,11 +111,12 @@ jobs:
 
       - name: Run pytest
         run: uv run pytest -v -n auto
+  # macOS 前端测试不在这里跑（GitHub 的 macOS 机器常排不到）：make release 推 tag 前在本机 Mac 跑全量 vitest。
   vitest:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

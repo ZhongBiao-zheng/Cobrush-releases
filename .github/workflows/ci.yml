@@ -2,7 +2,7 @@ name: CI
 
 # 日常检查：在公开仓库里测私有源码仓库的一个提交（公开仓库不计费）。平时由 ci-poll.yml 发现 main 有新提交后触发，只跑 Linux；
 # 要查 Windows / macOS 或其他分支时手动运行：gh workflow run ci.yml -R ZhongBiao-zheng/Cobrush-releases -f ref=main -f platforms=true
-# 发版时的三平台测试在 release.yml 里。日志公开，触发方式与密钥的约束同 release.yml；原稿在源码仓库，两边一起改。
+# 发版时的多平台测试在 release.yml 里。日志公开，触发方式与密钥的约束同 release.yml；原稿在源码仓库，两边一起改。
 on:
   workflow_dispatch:
     inputs:
